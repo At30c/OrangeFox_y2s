@@ -64,10 +64,12 @@ jobs:
       # ccache between runs: actions/cache keeps the compiled objects (one entry per run, restored
       # from the newest one), so a run that only touches a few sources recompiles little. The
       # Soong analysis and the image assembly still run every time.
+      # The cache lives in out/: the Android build sandbox makes everything outside out/ read-only
+      # (run 46320158486 failed with "ccache: error: Failed to create directory ~/.ccache/tmp").
       - name: Restore the compiler cache
         uses: actions/cache/restore@v4
         with:
-          path: ~/.ccache
+          path: ~/fox_12.1/out/ccache
           key: ccache-fox12.1-${{ github.run_id }}
           restore-keys: ccache-fox12.1-
 
@@ -75,7 +77,7 @@ jobs:
         run: |
           cd "$HOME/fox_12.1"
           mkdir -p "$GITHUB_WORKSPACE/release"
-          export USE_CCACHE=1 CCACHE_EXEC=/usr/bin/ccache CCACHE_DIR="$HOME/.ccache" CCACHE_COMPRESS=1
+          export USE_CCACHE=1 CCACHE_EXEC=/usr/bin/ccache CCACHE_DIR="$HOME/fox_12.1/out/ccache" CCACHE_COMPRESS=1
           ccache -M 8G
           ccache -z
           case "${{ inputs.variant || 'both' }}" in
@@ -109,7 +111,7 @@ jobs:
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: ~/.ccache
+          path: ~/fox_12.1/out/ccache
           key: ccache-fox12.1-${{ github.run_id }}
 
       - name: Upload the images
