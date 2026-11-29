@@ -11,6 +11,17 @@
         <interface>
             <name>IKeymasterDevice</name>
             <instance>default</instance>
+            <instance>strongbox</instance>
+        </interface>
+    </hal>
+    <!-- HIDL gatekeeper over the LineageOS TEEGRIS backend (HyOS990 scripts/gatekeeper_build.sh). -->
+    <hal format="hidl">
+        <name>android.hardware.gatekeeper</name>
+        <transport>hwbinder</transport>
+        <version>1.0</version>
+        <interface>
+            <name>IGatekeeper</name>
+            <instance>default</instance>
         </interface>
     </hal>
     <sepolicy>

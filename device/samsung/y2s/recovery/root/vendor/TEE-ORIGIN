@@ -1,2 +1,9 @@
-origin=HyOS990 out/extract/lineage/y2s/lineage-24.0-20261121-nightly-y2s-signed/fs/vendor
-files=38
+origin=HyOS990 out/extract/lineage/y2s/lineage-24.0-20261121-nightly-y2s-signed/fs/vendor (42 files)
+gatekeeper: artifact=bin/hw/android.hardware.gatekeeper@1.0-service.teegris
+gatekeeper: needed=android.hardware.gatekeeper@1.0.so libbase.so libc++.so libc.so libcutils.so libdl.so libgatekeeper.so libhidlbase.so liblog.so libm.so libteecl.so libutils.so 
+gatekeeper: source=hardware/samsung https://github.com/LineageOS/android_hardware_samsung a00397212858960874f3bb96f22091c14182064e
+gatekeeper: source=system/gatekeeper https://android.googlesource.com/platform/system/gatekeeper 5b5e75b5bda9fccbc3132e9624cb25286babdaac
+gatekeeper: source=hardware/libhardware https://github.com/LineageOS/android_hardware_libhardware d7f13275b6a210f56110b46609a2e83b2feccd99
+gatekeeper: source=hardware/interfaces https://github.com/LineageOS/android_hardware_interfaces a0221f11248a924532444fc7de85d41998b9fe1e
+gatekeeper: module=modules/exynos990/gatekeeper_hidl/Gatekeeper.cpp 22c91e1fd0dbdb219ed00889073b9bed7fa7d478261d3f112e64a621aaa82bca
+gatekeeper: sha256=809734372ab0bc783504102eecde94619caf9af46f2da0a05ecbc3f906ce4488

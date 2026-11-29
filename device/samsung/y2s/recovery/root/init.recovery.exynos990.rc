@@ -10,6 +10,16 @@ on init
 on fs
     wait /dev/block/platform/${ro.boot.boot_devices}
     symlink /dev/block/platform/${ro.boot.boot_devices} /dev/block/bootdevice
+    # Slot suffix for the slotselect entries of the system vendor fstab (metadata decryption).
+    exec u:r:recovery:s0 root root -- /system/bin/sh /system/bin/hyos_slot_suffix.sh
+    # "fscrypt" session keyring, created by init in Android but not in the recovery; the TWRP vold
+    # needs it to keep the v2 DE key (src/fscrypt_keyring).
+    exec u:r:recovery:s0 root root -- /system/bin/hyos_fscrypt_keyring
+
+# Slot suffix only for the start-up decryption: the AOSP updater would add it to the names of
+# ROM packages that already carry _a (system/bin/hyos_slot_suffix.sh).
+on property:orangefox.postinit.status=1
+    exec u:r:recovery:s0 root root -- /system/bin/sh /system/bin/hyos_slot_suffix.sh clear
 
 # TEEGRIS and the Samsung keymaster 4.0 for metadata/FBE decryption (blobs from the LineageOS
 # y2s vendor, scripts/import_tee.sh), as in the vendor teegris_v4.rc and keymaster rc. The steps
@@ -28,7 +38,14 @@ on property:vendor.tzdaemon=Ready
     setprop vendor.TEEGRIS.loaded true
     write /proc/iccc_ready 1
     start tzts_service
+    start vendor.keymaster-4-0_strongbox
     start vendor.keymaster-4-0
+
+# The gatekeeper TA refused a session opened right after tzdaemon (TEEC_ERROR_SECURITY at boot,
+# fine when restarted later), so it waits for tzts as in the system, where teegris_v4.rc waits
+# for tzts before the HAL class starts.
+on property:vendor.tzts_daemon=Ready
+    start vendor.gatekeeper-1-0
 
 on boot
     start health-hal-2-1
@@ -43,6 +60,21 @@ service tz_service /vendor/bin/tzdaemon
     disabled
 
 service tzts_service /vendor/bin/tzts_daemon
+    user system
+    group system
+    setenv LD_LIBRARY_PATH /vendor/lib64
+    seclabel u:r:recovery:s0
+    disabled
+
+service vendor.keymaster-4-0_strongbox /vendor/bin/hw/android.hardware.keymaster@4.0_strongbox-service
+    user system
+    group system drmrpc
+    setenv LD_LIBRARY_PATH /vendor/lib64
+    seclabel u:r:recovery:s0
+    disabled
+
+# Installed under the LineageOS name: TEEGRIS authenticates the client by its executable path.
+service vendor.gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper-service.teegris
     user system
     group system
     setenv LD_LIBRARY_PATH /vendor/lib64

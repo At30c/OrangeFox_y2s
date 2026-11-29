@@ -190,6 +190,97 @@ storage directories on Android 17 (HyOS990 AGENTS, 26/11/2026). Choices: separat
     to the base; unpacking gives the new rc, fstab, props and TEE files (49 appended entries).
 
 
+- Device test of decryption stage 1 (29/11/2026, user: "se tudo tiver certo com o OrangeFox,
+  instale para testarmos"). Run 46262421599 (commit `23480e0`): y2slte image `83f59ec3…0709`,
+  header 17.0.0/2026-11, xz ramdisk 17,573,180 bytes, `avbroot avb verify` OK, TEE blobs equal to
+  `TEE-SHA256SUMS`. Previous recovery saved in HyOS990
+  `out/flash/y2slte/recovery-backup-20261129T1043.img` (`8d8da90b…`, run 46079219990); written with
+  root `dd` from the system, read back equal.
+  - Boot 1: TEE Ready, keymaster and keystore2 up, but "Unable to decrypt metadata encryption".
+    Two causes: the keymaster only registered ~10 s later (it waits for the StrongBox instance,
+    "StrongBox keymaster is not registered yet, 61 th try"), and libfs_mgr refused the default
+    fstab, which TWRP takes from the system vendor (`/vendor/etc/fstab.exynos990`, also copied
+    to `/etc/additional.fstab`): its logical partitions are `slotselect` and the recovery had no
+    slot suffix ("Error updating for slotselect").
+  - Fixes, all ramdisk-only and built with `scripts/repack_ramdisk.sh` (no CI): the StrongBox
+    service and its "SBXPXY" TA (`import_tee.sh`, 40 files), its VINTF instance and rc service;
+    `system/bin/hyos_slot_suffix.sh`, run by `exec` on `fs`, reads the active slot from misc
+    (offset 2048: suffix plus the "BCAB" magic written by the HyOS990 LineageOS kernel, patch
+    0001) and sets `ro.boot.slot_suffix`, which `fs_mgr_get_boot_config()` checks before the
+    kernel command line (S-Boot does not pass the recovery header command line:
+    `buildvariant=eng` is missing from `/proc/cmdline`). An `additional.fstab` tried on the way
+    was dropped: TWRP overwrites that file at start-up with its copy of the vendor fstab.
+  - Boot 2 (first repack) showed only the Samsung splash and unstable adb: the repack kept the
+    working-tree mode of `init.recovery.exynos990.rc` (0775) and init skips group-writable rc
+    files, so the whole device rc (fb0 unblank, `sys.usb.configfs`, TEE) never ran.
+    `repack_ramdisk.sh` now sets 0755/0644 on the staged files.
+  - Boot 3 (image `22d9277e…0356`): `ro.boot.slot_suffix=_a`, shared secret negotiation
+    concluded, "Successfully decrypted metadata encrypted data partition with new block device:
+    '/dev/block/dm-8'", system DE key installed. CE storage then failed as expected ("Unable to
+    decrypt FBE device", decrypt helper signal 6; the device has a PIN and there is no
+    gatekeeper yet), so `/sdcard` stays locked.
+  - Key safety check: rebooting to the system afterwards gave `ro.crypto.state=encrypted`,
+    `/data` on dm-48 and boot completed; the recovery did not upgrade or break the vold keys.
+    After the user unlocked with the PIN, `/data/media/0` showed its real names (CE key intact;
+    user: "parece que o sistema está bem, conseguiu desbloquear").
+  - Pending: stage 2 (gatekeeper and the PIN/synthetic password for CE); Format Data on an
+    encrypted device; these ramdisk fixes are not in a CI build yet.
+
+
+- Decryption stage 2 (user: "Vamos para o orangefox ver a questão da criptográfia", "use o que for
+  da Lineage para não dar conflito com nada"): **CE storage behind the PIN now opens** (29/11/2026;
+  `/sdcard` listed DCIM, Download, MIUI; the system booted afterwards with `/data` encrypted).
+  - Gatekeeper: TWRP 12.1 only calls the HIDL `android.hardware.gatekeeper@1.0`; the LineageOS one
+    is AIDL. HyOS990 `scripts/gatekeeper_build.sh` builds a HIDL 1.0 service
+    (`modules/exynos990/gatekeeper_hidl/Gatekeeper.cpp`) over the unchanged LineageOS TEEGRIS
+    backend (`TeegrisGateKeeper.cpp`, same "GATEKE" TA as the system). `import_tee.sh` installs it
+    (with the LineageOS `libgatekeeper.so` and the GATEKE TA); a Samsung stock HIDL gatekeeper was
+    tried first and dropped at the user's request. The rc starts it on `vendor.tzts_daemon=Ready`
+    and the VINTF manifest declares it.
+  - Found on the device, in order:
+    1. TEEGRIS authenticates the client by its executable path: under its own name the TA refused
+       the session (TEEC_ERROR_SECURITY), so it is installed as
+       `/vendor/bin/hw/android.hardware.gatekeeper-service.teegris` (the LineageOS path). With the
+       wrong name the boot-time session failure also broke the metadata decryption once.
+    2. Started right after tzdaemon the session also failed; started after tzts it opens.
+    3. TWRP took the FDE path (`cryptfs_check_passwd`, SIGABRT) because the DE key setup failed:
+       the TWRP vold (`KeyUtil.cpp installProvisioningKey`) needs the "fscrypt" session keyring,
+       which Android init creates but the recovery init does not ("Unable to find device
+       keyring"). New `device/samsung/y2s/src/fscrypt_keyring/fscrypt_keyring.c` (NDK r25c of
+       HyOS990, `recovery/root/system/bin/hyos_fscrypt_keyring`) creates it; the rc runs it by
+       `exec` on `fs`. After that the DE keys installed and the PIN prompt went the FBE way.
+    4. The gatekeeper aborted in `copy_buffer_to_shared() bad parameters`: libteecl (disassembled)
+       checks memref offset + size against the shared memory, and `TeegrisGateKeeper` leaves the
+       offset words of its `sized_buffer` members uninitialized (zero on LineageOS by luck, stack
+       garbage in our build). The HIDL service now keeps the object in static storage
+       (zero-initialized); the LineageOS source stays unchanged.
+  - Key safety: TWRP works on copies of the key blobs in `/tmp` ("Upgrading key" acts on the
+    copy); the system booted and decrypted normally after each recovery test.
+  - Recovery image `4de02d99…49fb1` (repack of run 46262421599), written to the device and kept in
+    HyOS990 `out/flash/y2slte/OrangeFox_y2slte_recovery-decrypt-20261129.img`. Not in a CI build or
+    a commit yet. `.milock` (Xiaomi) did not get in the way.
+
+
+- Repack AVB key (29/11/2026): `scripts/repack_ramdisk.sh` takes the key from HyOS990
+  `scripts/avb.sh key`/`pubkey`, i.e. the private release key `HYOS_KEYS_DIR/avb.pem` when present
+  (checked: a repacked y2slte image carries the new public key and verifies). The CI build keeps the
+  public AOSP testkey_rsa4096 (no secrets in a public CI); recovery AVB is not enforced while the
+  vbmeta keeps verification disabled.
+
 Pending: test on the
 device (boot, touch, brightness, MTP, adb, mounting the `_a` partitions, Format Data features with
 `dump.f2fs`), and calibrate `OF_STATUS_H` to the camera hole.
+
+- Slot suffix cleared after start-up (29/11/2026): `ro.boot.slot_suffix`, set on `fs` for the
+  metadata decryption, made the AOSP updater of ROM packages append it to names that already
+  carry `_a` (HyOS990 0.2.0 install created `system_a_a` and bootlooped). `hyos_slot_suffix.sh
+  clear`, run by `init.recovery.exynos990.rc` on `property:orangefox.postinit.status=1`, deletes
+  it with `/system/bin/resetprop`. HyOS990 `package.sh` also refuses an A/B install while the
+  property is set (`E1002`). Repack `7b36489b…37079` (base run 46262421599), copied to HyOS990
+  `out/flash/y2slte/OrangeFox_y2slte_recovery-slotfix-20261129.img`; not flashed or tested yet
+  (to check: decryption still done before the trigger, PIN decryption, empty property).
+  Flashed and tested on 29/11/2026 (user request): the trigger ran at 21.56 s, after start-up,
+  and exited 0 in 12 ms (the following "Sending signal 9" is init's normal process group cleanup
+  of an `exec`); metadata decryption (`dm-8`) and user 0 FBE decryption had already succeeded;
+  `ro.boot.slot_suffix` empty afterwards, `/sdcard` readable. PIN decryption not retested (the
+  freshly formatted data has no PIN yet).

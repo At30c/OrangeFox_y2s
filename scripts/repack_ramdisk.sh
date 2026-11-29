@@ -11,7 +11,8 @@
 # earlier file of the same path. Only files that differ from the base are appended, plus the
 # directories the base does not have. The boot header (os_version/patch level, cmdline, dtb,
 # recovery dtbo) is kept by HyOS990 scripts/bootimg.sh boot-repack, and the AVB hash footer is
-# redone by avbroot with the same AOSP test key (testkey_rsa4096) the CI build uses.
+# redone by avbroot with the HyOS990 AVB key (scripts/avb.sh: the private release key when present,
+# otherwise the AOSP testkey_rsa4096 the CI build uses).
 #
 # Usage: scripts/repack_ramdisk.sh y2s|y2slte [--base IMAGE] [--output IMAGE] [--compress keep|xz|gzip|lz4]
 #        HYOS990_DIR (default ../HyOS990) supplies bootimg.sh, avbroot and the key.
@@ -34,7 +35,11 @@ done
 hyos=$(cd -- "${HYOS990_DIR:-$root/../HyOS990}" && pwd)
 bootimg="$hyos/scripts/bootimg.sh"
 avbroot="$hyos/out/tools/avb/bin/avbroot"
-key="$hyos/out/tools/avb/keys/6a224754880a57ab.pem"
+# AVB key of HyOS990 scripts/avb.sh: its private release key (HYOS_KEYS_DIR/avb.pem) when present,
+# otherwise the AOSP testkey_rsa4096 the CI build uses. Recovery AVB is not enforced while the
+# vbmeta keeps verification disabled (flags 3).
+key=$(bash "$hyos/scripts/avb.sh" key 2>/dev/null) || fail 'cannot prepare the AVB key (HyOS990 scripts/avb.sh key)'
+pubkey=$(bash "$hyos/scripts/avb.sh" pubkey 2>/dev/null) || fail 'cannot prepare the AVB public key'
 for t in "$bootimg" "$avbroot" "$key"; do [[ -e $t ]] || fail "missing $t"; done
 for t in cpio xz gzip lz4 cmp sha256sum; do command -v "$t" >/dev/null || fail "missing tool: $t"; done
 if [[ -z $base ]]; then
@@ -79,6 +84,12 @@ st="$work/stage"
 mkdir -p -- "$st/system/etc"
 cp -a -- "$dev/recovery/root/." "$st/"
 cp -- "$dev/recovery.fstab" "$st/system/etc/recovery.fstab"
+# Modes do not come from the working tree as is: init skips an rc file that is group or world
+# writable ("insecure file"), which left the whole device rc unread on 29/11/2026 (splash stayed
+# on, no TEE, USB loop). Directories 0755, executables 0755, other files 0644.
+find "$st" -type d -exec chmod 0755 {} +
+find "$st" -type f -perm /0111 -exec chmod 0755 {} +
+find "$st" -type f ! -perm /0111 -exec chmod 0644 {} +
 (cd "$work" && cpio -i --quiet --to-stdout prop.default < ramdisk.cpio) > "$work/prop.default"
 props=$(cp -- "$work/prop.default" "$st/prop.default"
     while IFS= read -r line; do
@@ -121,7 +132,7 @@ esac
 bash "$bootimg" boot-repack "$base" "$work/raw.img" --ramdisk "$work/ramdisk.new" >/dev/null
 "$avbroot" avb unpack -q -i "$base" --output-info "$work/avb.toml" --no-output-raw
 "$avbroot" avb pack -q -o "$output" --input-info "$work/avb.toml" --input-raw "$work/raw.img" -k "$key"
-"$avbroot" avb verify -i "$output" -p "$hyos/out/tools/avb/keys/6a224754880a57ab.avbpubkey" >/dev/null
+"$avbroot" avb verify -i "$output" -p "$pubkey" >/dev/null
 printf 'Ramdisk %s: %s -> %s bytes.\n' "$format" "$(stat -c %s -- "$rd")" "$(stat -c %s -- "$work/ramdisk.new")"
 printf 'Output: %s (%s bytes)\n' "$output" "$(stat -c %s -- "$output")"
 (cd "${output%/*}" && sha256sum -- "${output##*/}")
