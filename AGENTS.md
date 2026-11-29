@@ -115,6 +115,55 @@ storage directories on Android 17 (HyOS990 AGENTS, 26/11/2026). Choices: separat
   `0` to `/sys/class/graphics/fb0/blank` live turned the screen on (user confirmed). The recovery
   init now does that write `on init`.
 
-Pending: a run with the fix, then test on the
+- Run 46079219990 (commit `c658a4e`) succeeded; y2slte image `8d8da90b…957b` (69,009,408
+  bytes, `avbroot avb verify` passes, the ramdisk `init.recovery.exynos990.rc` has the `fb0`
+  unblank). Flashed on 27/11/2026 from the running system (root `dd`, user request "atualize o
+  OrangeFox"), read-back hash identical; the previous recovery (`eb1115ec…101a`) was saved in
+  HyOS990 `out/flash/y2slte/recovery-backup-20261127T2055.img`.
+- Device test of that image (27/11/2026, user): the screen comes up, brightness works and touch
+  wakes the screen; while blanked it is only dimmed (TW_NO_SCREEN_BLANK), which the user accepted.
+  adb works in recovery. Still to test: MTP, mounting the `_a` partitions from the UI, Format Data.
+
+- Decryption, stage 1 (user request, 29/11/2026: "já adiantaria se corrigisse o OrangeFox pra
+  aceitar a criptográfica"; stage chosen: metadata only). HyOS990 on the LineageOS vendor base
+  now keeps the official FBE v2 + metadata encryption (virtual A/B needs `/data` on
+  device-mapper), so this recovery has to unlock it. Not built or tested yet.
+  - Header: `--os_version 17.0.0` and `PLATFORM_SECURITY_PATCH` 2026-11-01, as the HyOS990
+    boot header (copied from the pinned LineageOS boot.img; read on the device). The old
+    14.0.0/2099-12 would make the TEEGRIS keymaster refuse or upgrade the vold keys, and an
+    upgraded key no longer opens `/data` in the system. `VENDOR_SECURITY_PATCH` 2025-07-01 (the
+    LineageOS vendor value).
+  - `TW_INCLUDE_CRYPTO`, `TW_INCLUDE_CRYPTO_FBE`, `TW_INCLUDE_FBE_METADATA_DECRYPT`,
+    `TW_USE_FSCRYPT_POLICY := 2`, `BOARD_USES_METADATA_PARTITION`; `recovery.fstab` `/data` with
+    the LineageOS flags (`inlinecrypt`, `fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized`,
+    `metadata_encryption=aes-256-xts`, `keydirectory=/metadata/vold/metadata_encryption`,
+    `formattable`); `vendor.prop` with the three `ro.crypto.*` values of the device.
+  - New `scripts/import_tee.sh` copies 38 Samsung blobs (9,409,869 bytes) unchanged from the
+    LineageOS 24.0 y2s vendor extracted by HyOS990 (`lineage-24.0-20261121-nightly-y2s-signed`)
+    to `recovery/root/vendor/`: `tzdaemon`, `tzts_daemon`, the keymaster 4.0 service, its 24
+    vendor libraries and the TEEGRIS root, SKM, KEYMST, STIMER and driver TAs, with
+    `TEE-SHA256SUMS` and `TEE-ORIGIN`. Gatekeeper left out: the LineageOS one is AIDL and binds
+    `AIBinder_Class_setTransactionCodeToFunctionNameMap@LIBBINDER_NDK36`, missing from this
+    recovery's libbinder_ndk (Android 12.1), and TWRP 12.1 only speaks HIDL gatekeeper; so CE
+    storage behind a PIN (`/sdcard`) is not expected to open in this stage. The other
+    undefined symbols of the set are weak or in the recovery libc/liblog/libbinder_ndk (checked
+    with readelf against the run-46079219990 ramdisk).
+  - Size: the ramdisk of run 46079219990 is 21,475,385 bytes gzip; the same cpio is 13,036,568
+    bytes with `xz --check=crc32 --lzma2=dict=32MiB` (TWRP 12.1 `BOARD_RAMDISK_USE_XZ`, kernel
+    has `CONFIG_RD_XZ`); the image had 3.1 MB free before.
+  - `init.recovery.exynos990.rc`: mounts `efs` (tzdaemon keeps `/mnt/vendor/efs/tee/srt`), creates
+    the TEE sockets and directories, starts `tz_service` on post-fs and, on
+    `vendor.tzdaemon=Ready`, sets `vendor.TEEGRIS.loaded`, writes `/proc/iccc_ready` and starts
+    tzts and the keymaster (property triggers instead of the vendor `wait_for_prop`, which would
+    stall the init queue if the TEE failed). The services run with `LD_LIBRARY_PATH=/vendor/lib64`
+    (the LineageOS vendor carries its own libc++/libbase/libhidlbase; the recovery linker only
+    searches `/system`) and `seclabel u:r:recovery:s0`. The recovery VINTF manifest declares the
+    keymaster 4.0 HIDL instance.
+  - Risks: a keymaster that never registers may keep TWRP waiting at start-up; the recovery
+    backup and Heimdall/Download mode stay as the way back. On an unencrypted `/data` (Samsung
+    vendor base) the new fstab flags have not been tried.
+
+
+Pending: test on the
 device (boot, touch, brightness, MTP, adb, mounting the `_a` partitions, Format Data features with
 `dump.f2fs`), and calibrate `OF_STATUS_H` to the camera hole.

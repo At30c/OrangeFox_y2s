@@ -17,7 +17,7 @@ Android 17 needs and has an unreliable MTP.
   directories (`Android/data/<package>`) and apps such as the Theme Manager fail with `EACCES`.
 - **Partitions:** HyOS990 virtual A/B on `super`: the fstab uses the slot-a logical names
   (`system_a`, `system_ext_a`, `vendor_a`, `product_a`, `odm_a`, `mi_ext_a`, `system_dlkm_a`,
-  `vendor_dlkm_a`), EROFS or ext4. `/data` is not encrypted in HyOS990.
+  `vendor_dlkm_a`), EROFS or ext4. `/data` uses the LineageOS FBE v2 + metadata encryption of HyOS990 on the LineageOS vendor base (since 29/11/2026); the recovery runs the TEEGRIS keymaster for it (`scripts/import_tee.sh`), metadata/DE only for now.
 - **Brightness:** 0..486 (the LineageOS kernel has no x100 brightness scale).
 
 ## Building

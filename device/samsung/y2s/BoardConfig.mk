@@ -45,7 +45,7 @@ BOARD_MKBOOTIMG_ARGS := \
     --dtb $(DEVICE_PATH)/prebuilt/$(HYOS_VARIANT)/dtb.img \
     --ramdisk_offset 0x01000000 \
     --dtb_offset 0 \
-    --os_version 14.0.0 \
+    --os_version 17.0.0 \
     --tags_offset 0x00000100 \
     --header_version 2
 
@@ -94,11 +94,26 @@ $(foreach p, $(BOARD_PARTITION_LIST), $(eval BOARD_$(p)IMAGE_FILE_SYSTEM_TYPE :=
 $(foreach p, $(BOARD_PARTITION_LIST), $(eval TARGET_COPY_OUT_$(p) := $(call to-lower, $(p))))
 
 # Encryption
+# The TEEGRIS keymaster binds its keys to the OS version and patch level that S-Boot reads from
+# the header of the image it boots. The recovery header must match the HyOS990 boot header
+# (copied from the pinned LineageOS 24.0 boot.img: os_version 17.0.0, patch 2026-11, read on the
+# device on 29/11/2026): a lower version or a higher patch makes the keymaster refuse or
+# upgrade the vold keys, and an upgraded key no longer opens /data in the system. Update both
+# values together with the LineageOS pin in HyOS990. The vendor patch is the LineageOS vendor
+# one (ro.vendor.build.security_patch).
 PLATFORM_VERSION := 99.87.36
 PLATFORM_VERSION_LAST_STABLE := $(PLATFORM_VERSION)
-PLATFORM_SECURITY_PATCH := 2099-12-31
+PLATFORM_SECURITY_PATCH := 2026-11-01
 BOOT_SECURITY_PATCH := $(PLATFORM_SECURITY_PATCH)
-VENDOR_SECURITY_PATCH := $(PLATFORM_SECURITY_PATCH)
+VENDOR_SECURITY_PATCH := 2025-07-01
+BOARD_USES_METADATA_PARTITION := true
+TW_INCLUDE_CRYPTO := true
+TW_INCLUDE_CRYPTO_FBE := true
+TW_INCLUDE_FBE_METADATA_DECRYPT := true
+TW_USE_FSCRYPT_POLICY := 2
+# The TEE blobs (~9.4 MB) only fit with an xz ramdisk: gzip gave 21.5 MB, xz 13.0 MB for the
+# same cpio (run 46079219990).
+BOARD_RAMDISK_USE_XZ := true
 
 # Recovery
 TARGET_RECOVERY_PIXEL_FORMAT := ABGR_8888

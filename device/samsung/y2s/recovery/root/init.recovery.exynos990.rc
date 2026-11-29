@@ -11,5 +11,47 @@ on fs
     wait /dev/block/platform/${ro.boot.boot_devices}
     symlink /dev/block/platform/${ro.boot.boot_devices} /dev/block/bootdevice
 
+# TEEGRIS and the Samsung keymaster 4.0 for metadata/FBE decryption (blobs from the LineageOS
+# y2s vendor, scripts/import_tee.sh), as in the vendor teegris_v4.rc and keymaster rc. The steps
+# after tzdaemon are property triggers instead of wait_for_prop, so a TEE failure cannot stall
+# the init queue and keep the recovery from starting.
+on post-fs
+    mount ext4 /dev/block/by-name/efs /mnt/vendor/efs noatime nosuid nodev
+    mkdir /mnt/vendor/efs/tee 0700 system system
+    mkdir /dev/socket/iwt 0770 system system
+    mkdir /dev/socket/iwt/ca 0770 system system
+    mkdir /data/vendor 0771 root root
+    mkdir /data/vendor/tee 0700 system system
+    start tz_service
+
+on property:vendor.tzdaemon=Ready
+    setprop vendor.TEEGRIS.loaded true
+    write /proc/iccc_ready 1
+    start tzts_service
+    start vendor.keymaster-4-0
+
 on boot
     start health-hal-2-1
+
+# The vendor binaries carry their own libc++/libbase/libhidlbase (LineageOS 24 vendor); the
+# recovery linker only searches /system, so the vendor libraries come first.
+service tz_service /vendor/bin/tzdaemon
+    user system
+    group system readproc
+    setenv LD_LIBRARY_PATH /vendor/lib64
+    seclabel u:r:recovery:s0
+    disabled
+
+service tzts_service /vendor/bin/tzts_daemon
+    user system
+    group system
+    setenv LD_LIBRARY_PATH /vendor/lib64
+    seclabel u:r:recovery:s0
+    disabled
+
+service vendor.keymaster-4-0 /vendor/bin/hw/android.hardware.keymaster@4.0-service.samsung
+    user system
+    group system drmrpc
+    setenv LD_LIBRARY_PATH /vendor/lib64
+    seclabel u:r:recovery:s0
+    disabled

@@ -20,8 +20,9 @@ system_dlkm_a           /system_dlkm        ext4       ro                       
 vendor_dlkm_a           /vendor_dlkm        erofs      ro                                                    wait,logical,first_stage_mount
 
 /dev/block/by-name/metadata	/metadata	    ext4	noatime,nosuid,nodev,noauto_da_alloc,discard,journal_checksum,data=ordered,errors=panic,sync	wait,first_stage_mount,formattable,check
-# HyOS990 runs with /data unencrypted ("Disable encryption" module), so no fileencryption here.
+# HyOS990 on the LineageOS vendor base keeps the official LineageOS y2s encryption since
+# 29/11/2026 (FBE v2 + metadata encryption, dm-default-key): same flags as its vendor fstab.
 # "Format Data" uses the emulated_storage.mk properties (project quota and casefold), which
 # Android 17 needs for the app-specific storage directories.
-/dev/block/by-name/userdata	/data	        f2fs	noatime,nosuid,nodev,discard,usrquota,grpquota,fsync_mode=nobarrier,reserve_root=32768,resgid=5678	latemount,wait,check,quota,reservedsize=128M,checkpoint=fs,length=-20480
+/dev/block/by-name/userdata	/data	        f2fs	noatime,nosuid,nodev,discard,usrquota,grpquota,fsync_mode=nobarrier,reserve_root=32768,resgid=5678,inlinecrypt	latemount,wait,check,quota,reservedsize=128M,formattable,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,metadata_encryption=aes-256-xts,keydirectory=/metadata/vold/metadata_encryption,checkpoint=fs,length=-20480
 /dev/block/by-name/misc /misc               emmc    defaults        defaults,first_stage_mount

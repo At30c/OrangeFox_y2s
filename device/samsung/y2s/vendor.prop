@@ -1,3 +1,8 @@
 # TWRP
 ro.twrp.ext.v2=1
 
+
+# Encryption (LineageOS y2s vendor values, also read on the device on 29/11/2026)
+ro.crypto.dm_default_key.options_format.version=2
+ro.crypto.volume.metadata.method=dm-default-key
+ro.crypto.volume.options=aes-256-xts:aes-256-cts:v2

@@ -3,6 +3,16 @@
         manifest.xml
 -->
 <manifest version="4.0" type="device" target-level="6">
+    <!-- Samsung TEEGRIS keymaster for metadata/FBE decryption (init.recovery.exynos990.rc). -->
+    <hal format="hidl">
+        <name>android.hardware.keymaster</name>
+        <transport>hwbinder</transport>
+        <version>4.0</version>
+        <interface>
+            <name>IKeymasterDevice</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
     <sepolicy>
         <version>30.0</version>
     </sepolicy>
