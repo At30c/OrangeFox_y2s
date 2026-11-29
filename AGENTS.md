@@ -164,6 +164,32 @@ storage directories on Android 17 (HyOS990 AGENTS, 26/11/2026). Choices: separat
     vendor base) the new fstab flags have not been tried.
 
 
+- Faster builds (user request, 29/11/2026: "pode implementar as três"). Run 46079219990 spent
+  3.5 min in the sync and 44 min in `mka recoveryimage` for both variants.
+  - Workflow: a `variant` input (`y2slte` default, `y2s`, `both`; a tag build keeps both) and
+    ccache (`USE_CCACHE`, `CCACHE_EXEC=/usr/bin/ccache`, 8 GB, compressed) kept between runs with
+    `actions/cache/restore`/`save` (one key per run, restored from the newest; saved even when the
+    build fails); `ccache -s` is printed after the build. YAML checked; not run yet.
+  - New `scripts/repack_ramdisk.sh y2s|y2slte [--base IMAGE] [--output IMAGE] [--compress
+    keep|xz|gzip|lz4]`: local rebuild for ramdisk-only changes (rc, `recovery.fstab`, `vendor.prop`,
+    files under `recovery/root`), without an Android tree. It unpacks the newest CI image (or
+    `--base`) with HyOS990 `scripts/bootimg.sh`, appends to the cpio only the staged files that
+    differ from the base plus missing directories (GNU `cpio -A -H newc -R 0:0`, no root; the
+    kernel unpacker lets the later entry win), merges the `vendor.prop` values into
+    `prop.default`, recompresses as the base (or `--compress`), repacks with the same header,
+    kernel, dtb and recovery dtbo, and redoes the AVB hash footer with avbroot and the AOSP
+    `testkey_rsa4096` that HyOS990 already keeps (`out/tools/avb/keys/6a224754880a57ab.pem`, same
+    key as the CI build). It refuses a base whose header differs from the `--os_version` and
+    `PLATFORM_SECURITY_PATCH` of `BoardConfig.mk` (keymaster key binding). Changes to TWRP flags
+    or sources still need the CI. Running the prebuilt `magiskboot` of the OrangeFox vendor repo
+    was not used (blocked by the session permissions).
+  - Checks: syntax; the old run-46079219990 image is refused (14.0.0/2099-12); on a scratch copy
+    with the header set to 17.0.0/2026-11 (test only), `keep` stopped at the partition size
+    (gzip: the TEE blobs do not fit), `--compress xz` gave a 15,302,876-byte ramdisk and a
+    69,009,408-byte image that `avbroot avb verify` accepts; kernel, dtb and recovery dtbo equal
+    to the base; unpacking gives the new rc, fstab, props and TEE files (49 appended entries).
+
+
 Pending: test on the
 device (boot, touch, brightness, MTP, adb, mounting the `_a` partitions, Format Data features with
 `dump.f2fs`), and calibrate `OF_STATUS_H` to the camera hole.

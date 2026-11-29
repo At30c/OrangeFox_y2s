@@ -5,6 +5,12 @@ name: Build OrangeFox
 
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: Model to build (y2slte is the user's device; both doubles the build time)
+        type: choice
+        options: [y2slte, y2s, both]
+        default: y2slte
   push:
     tags: ['v*']
 
@@ -32,7 +38,7 @@ jobs:
           sudo apt-get install -y git-core gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 libncurses5 lib32ncurses5-dev x11proto-core-dev libx11-dev lib32z1-dev \
             libgl1-mesa-dev libxml2-utils xsltproc unzip fontconfig rsync bc python3 python-is-python3 \
-            repo openjdk-11-jdk
+            repo openjdk-11-jdk ccache
           git config --global user.name "github-actions"
           git config --global user.email "github-actions@users.noreply.github.com"
 
@@ -55,11 +61,27 @@ jobs:
           mkdir -p "$HOME/fox_12.1/device/samsung"
           cp -r "$GITHUB_WORKSPACE/device/samsung/y2s" "$HOME/fox_12.1/device/samsung/y2s"
 
+      # ccache between runs: actions/cache keeps the compiled objects (one entry per run, restored
+      # from the newest one), so a run that only touches a few sources recompiles little. The
+      # Soong analysis and the image assembly still run every time.
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ccache
+          key: ccache-fox12.1-${{ github.run_id }}
+          restore-keys: ccache-fox12.1-
+
       - name: Build
         run: |
           cd "$HOME/fox_12.1"
           mkdir -p "$GITHUB_WORKSPACE/release"
-          for variant in y2slte y2s; do
+          export USE_CCACHE=1 CCACHE_EXEC=/usr/bin/ccache CCACHE_DIR="$HOME/.ccache" CCACHE_COMPRESS=1
+          ccache -M 8G
+          ccache -z
+          case "${{ inputs.variant || 'both' }}" in
+            y2slte) variants="y2slte" ;; y2s) variants="y2s" ;; *) variants="y2slte y2s" ;;
+          esac
+          for variant in $variants; do
             if [ ! -f "device/samsung/y2s/prebuilt/$variant/Image" ]; then
               echo "Skipping $variant: no prebuilt kernel imported yet."
               continue
@@ -80,7 +102,15 @@ jobs:
               [ -f "$zip" ] && cp "$zip" "$GITHUB_WORKSPACE/release/"
             done
           done
+          ccache -s
           cd "$GITHUB_WORKSPACE/release" && sha256sum * > SHA256SUMS && ls -l
+
+      - name: Save the compiler cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: ccache-fox12.1-${{ github.run_id }}
 
       - name: Upload the images
         uses: actions/upload-artifact@v4

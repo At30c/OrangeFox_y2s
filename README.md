@@ -24,9 +24,23 @@ Android 17 needs and has an unreliable MTP.
 
 The build runs on GitHub Actions (`.github/workflows/build.yml`, manual run or a `v*` tag): it syncs
 OrangeFox with the official sync script (`./orangefox_sync.sh --branch 12.1`), copies the device tree
-and builds `recoveryimage` twice, once per `FOX_VARIANT`. The artifact (and the release, for a tag)
-holds `OrangeFox_y2s_recovery.img`, `OrangeFox_y2slte_recovery.img`, the OrangeFox ZIPs and
-`SHA256SUMS`.
+and builds `recoveryimage` for the `variant` input of the manual run (`y2slte` by default, `y2s`
+or `both`; a tag builds both). ccache is kept between runs (actions/cache). The artifact (and the
+release, for a tag) holds `OrangeFox_<variant>_recovery.img`, the OrangeFox ZIPs and `SHA256SUMS`.
+
+Ramdisk-only changes (rc files, `recovery.fstab`, `vendor.prop`, files under `recovery/root`) can be
+rebuilt locally in seconds from the newest CI image in `out/run-<id>/`, using HyOS990
+`scripts/bootimg.sh` and avbroot (`../HyOS990`, or `HYOS990_DIR`):
+
+```sh
+scripts/repack_ramdisk.sh y2slte            # out/repack/y2slte-<UTC>/OrangeFox_y2slte_recovery.img
+scripts/repack_ramdisk.sh y2slte --base IMAGE --output OUT.img
+```
+
+It refuses a base whose header (os_version, patch level) differs from `BoardConfig.mk`. Changes to
+`BoardConfig.mk` flags or to the recovery sources still need the CI build.
+
+Updating the TEEGRIS/keymaster blobs from the HyOS990 LineageOS vendor: `scripts/import_tee.sh`.
 
 Updating the prebuilt kernel after a HyOS990 kernel build:
 
