@@ -326,3 +326,6 @@ device (boot, touch, brightness, MTP, adb, mounting the `_a` partitions, Format 
   added artist, album name, duration and description twice. New patch
   `patches/bootable_recovery/0002-mtp-send-dates-as-strings-and-drop-duplicate-properties.patch`
   (dry run clean against fox_12.1), on branch `mtp-fix`, CI run 46555684244. Not built or tested yet.
+  Built by CI run 46555684244 (`14e1ebd3…6837`, branch `mtp-fix`, also carrying the USB and ICCC
+  fixes) and written to the device: gvfs lists `Internal Storage`, 300 MB copied to the phone in
+  17 s and back in 15 s with matching SHA-256 on host, phone and copy. Merged into `main`.
