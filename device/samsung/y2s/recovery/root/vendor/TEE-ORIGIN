@@ -1,4 +1,4 @@
-origin=HyOS990 out/extract/lineage/y2s/lineage-24.0-20261121-nightly-y2s-signed/fs/vendor (42 files)
+origin=HyOS990 out/extract/lineage/y2s/lineage-24.0-20261121-nightly-y2s-signed/fs/vendor (43 files)
 gatekeeper: artifact=bin/hw/android.hardware.gatekeeper@1.0-service.teegris
 gatekeeper: needed=android.hardware.gatekeeper@1.0.so libbase.so libc++.so libc.so libcutils.so libdl.so libgatekeeper.so libhidlbase.so liblog.so libm.so libteecl.so libutils.so 
 gatekeeper: source=hardware/samsung https://github.com/LineageOS/android_hardware_samsung a00397212858960874f3bb96f22091c14182064e

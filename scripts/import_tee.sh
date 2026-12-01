@@ -38,11 +38,16 @@ libs=(android.hardware.keymaster@3.0.so android.hardware.keymaster@4.0.so
       libskeymaster4device.so libsoft_attestation_cert.so libteecl.so libutils.so libuuid.so
       libgatekeeper.so)
 # Trusted applications (names are ASCII in hex): the two root tasks, "SKM", "KEYMST", "STIMER",
-# the ffffffff-...-30 task, "SBXPXY" (StrongBox proxy), "GATEKE" (gatekeeper) and the TA drivers.
+# the ffffffff-...-30 task, "SBXPXY" (StrongBox proxy), "GATEKE" (gatekeeper), the ICCC TA
+# ("\0STST\xab", 30/11/2026: without it the keymaster has no root of trust and takes the recovery
+# security_patch prop as the current OS patch level, while the system keymaster, with ICCC, binds
+# the keys to 2048-00, so metadata decryption failed with key_os_patchlevel > _os_patchlevel) and the
+# TA drivers.
 tas=(tee/00000000-0000-0000-0000-000000010081 tee/00000000-0000-0000-0000-000000020081
      tee/00000000-0000-0000-0000-000000534b4d tee/00000000-0000-0000-0000-4b45594d5354
      tee/00000000-0000-0000-0000-5354494d4552 tee/ffffffff-0000-0000-0000-000000000030
-     tee/00000000-0000-0000-0000-534258505859 tee/00000000-0000-0000-0000-474154454b45)
+     tee/00000000-0000-0000-0000-534258505859 tee/00000000-0000-0000-0000-474154454b45
+     tee/00000000-0000-0000-0000-0053545354ab)
 for f in "$src"/tee/driver/*; do tas+=("tee/driver/${f##*/}"); done
 
 # Gatekeeper (stage 2, CE storage behind the PIN): TWRP 12.1 only speaks the HIDL

@@ -284,3 +284,34 @@ device (boot, touch, brightness, MTP, adb, mounting the `_a` partitions, Format 
   of an `exec`); metadata decryption (`dm-8`) and user 0 FBE decryption had already succeeded;
   `ro.boot.slot_suffix` empty afterwards, `/sdcard` readable. PIN decryption not retested (the
   freshly formatted data has no PIN yet).
+
+- USB link dropping and charging stopping in the recovery (30/11/2026, user report, HyOS990 beta
+  test). The kernel log (`dmesg` saved to `/cache` from the OrangeFox terminal) showed 998 gadget
+  rebinds in 24 s after boot: the recovery `init.rc` (`sys.usb.config=adb && sys.usb.ffs.ready=1`)
+  and `init.recovery.usb.rc` (same trigger) both configured the adb gadget, and the device action
+  removed `f1`/`f2` and re-bound the UDC, so adbd rewrote its descriptors, set
+  `sys.usb.ffs.ready=1` again and both actions ran again. The host never saw a stable device and
+  the Samsung battery driver put the port in USB suspend ("slate mode on or set usb suspend"), so
+  charging stopped as well; unplugging broke the loop. The duplicate adb action was removed from
+  `init.recovery.usb.rc` (the mtp/mass storage combinations keep theirs, the recovery init.rc has
+  none). Repack `c8676c3b…037e` (base CI run 46321837046) written to the device: 1 bind per boot,
+  link stable. Not committed or built by the CI yet.
+- Metadata decryption fails on the HyOS990 0.2.2 data (same day): the TEEGRIS keymaster refuses the
+  key, `km_check_key_os_version_patchlevels: key_os_patchlevel(204800) > _os_patchlevel(202611)`;
+  the system upgraded the key blob with OS patch level 2048-00 at some boot after 29/11, while the
+  recovery header says 2026-11, so TWRP falls back to FDE and every PIN is "wrong". Source of the
+  2048 value not found yet. Logs in HyOS990 `out/diagnostics/orangefox-pin-20261130/`.
+- Cause of the 2048-00 patch level and fix (30/11/2026, user: "vamos atrás de ver o porque que o
+  patch foi pra 2048"). The system keymaster attestation certificates (keystore2 DB) carry
+  osVersion 170000, osPatchLevel 204800 and vendorPatchLevel 20480001, although the system and
+  vendor props (2026-10-01, 2025-07-01) and the AVB properties are normal and
+  `libkeymaster_helper.so` parses them correctly. The difference is the ICCC TA
+  (`00000000-0000-0000-0000-0053545354ab`, "\0STST\xab"): the system loads it and the keymaster takes
+  its root of trust from it; the recovery did not ship it, logged "Can't get root of trust info" and
+  used the recovery `ro.build.version.security_patch` (202611) as the current level, below the key's.
+  With the TA the recovery keymaster logs `ICCC os_patchlevel/boot_patchlevel/vendor_patchlevel :
+  4294935296` (0xffff8300; its low 11 bits, 0x300, decode as 2048-00 in the boot header format), the
+  same value the system uses, presumably left by S-Boot on this unlocked device (not confirmed).
+  `scripts/import_tee.sh` now imports that TA. Repack `08269924…5023` (with the USB fix) written to the
+  device: metadata decrypted (`dm-8`), the user's PIN accepted ("User 0 Decrypted Successfully"),
+  `/sdcard` listed. Not committed or built by the CI yet.
