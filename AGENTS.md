@@ -315,3 +315,14 @@ device (boot, touch, brightness, MTP, adb, mounting the `_a` partitions, Format 
   `scripts/import_tee.sh` now imports that TA. Repack `08269924…5023` (with the USB fix) written to the
   device: metadata decrypted (`dm-8`), the user's PIN accepted ("User 0 Decrypted Successfully"),
   `/sdcard` listed. Not committed or built by the CI yet.
+- MTP listing/transfer hang (30/11/2026, tester report: copy stuck at 0% after Format Data). The
+  system MTP works over the same ffs.mtp function (20 MB in about 1 s), so the kernel path is fine.
+  In the recovery, a dwc3 trace showed every request completing (the 338-byte property list and
+  the response sent) and the device then waiting for the next command; a libmtp probe on the host
+  (libmtp debug) crashed with SIGSEGV in strlen inside `LIBMTP_Open_Raw_Device`, right after
+  "Unpacking MTP OPL, size 326 (prop_count 24)". Cause in `mtp/ffs`: `MtpStorage::getObjectPropertyList`
+  wrote DateModified, DateAdded and OriginalReleaseDate as uint64 (as `node.cpp` stores them), while
+  MTP defines them as DateTime strings and libmtp dereferences the value as a string; `node.cpp` also
+  added artist, album name, duration and description twice. New patch
+  `patches/bootable_recovery/0002-mtp-send-dates-as-strings-and-drop-duplicate-properties.patch`
+  (dry run clean against fox_12.1), on branch `mtp-fix`, CI run 46555684244. Not built or tested yet.
