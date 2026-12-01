@@ -1,0 +1,80 @@
+From: At30c
+Subject: [PATCH] mtp: send dates as strings in property lists, drop duplicate properties
+
+GetObjectPropList wrote DateModified, DateAdded and OriginalReleaseDate with the
+uint64 type they are stored with, while MTP defines them as DateTime strings
+(getObjectPropertyValue already converted the first two). libmtp reads the value
+as a string pointer and crashes while opening the device (gvfs on Linux; the
+listing and transfers hang). Write them as strings, and stop adding artist,
+album name, duration and description a second time to every object.
+
+Found on the HyOS990 S20+ (30/11/2026): libmtp "Unpacking MTP OPL, size 326
+(prop_count 24)" followed by SIGSEGV in strlen inside LIBMTP_Open_Raw_Device.
+
+Applies to OrangeFox bootable/recovery, branch fox_12.1 (Apache-2.0).
+---
+diff --git a/mtp/ffs/MtpStorage.cpp b/mtp/ffs/MtpStorage.cpp
+index 8c67b5b..c879149 100755
+--- a/mtp/ffs/MtpStorage.cpp
++++ b/mtp/ffs/MtpStorage.cpp
+@@ -18,6 +18,7 @@
+ 
+ #include "MtpDebug.h"
+ #include "MtpStorage.h"
++#include "MtpUtils.h"
+ #include "btree.hpp"
+ 
+ #include <sys/types.h>
+@@ -606,6 +607,21 @@ int MtpStorage::getObjectPropertyList(MtpObjectHandle handle, uint32_t format, u
+ 								p.datatype, p.intvalue);
+ 				packet.putUInt32(p.handle);
+ 				packet.putUInt16(p.property);
++				// HyOS990: date properties are strings in MTP but stored as uint64 (seconds) here.
++				// getObjectPropertyValue already converted them; the property list sent the raw
++				// uint64, which libmtp reads as a string pointer (gvfs/libmtp crash, listing hangs).
++				if (p.property == MTP_PROPERTY_DATE_MODIFIED || p.property == MTP_PROPERTY_DATE_ADDED) {
++						char date[20];
++						formatDateTime(p.intvalue, date, sizeof(date));
++						packet.putUInt16(MTP_TYPE_STR);
++						packet.putString(date);
++						continue;
++				}
++				if (p.property == MTP_PROPERTY_ORIGINAL_RELEASE_DATE) {
++						packet.putUInt16(MTP_TYPE_STR);
++						packet.putString("");
++						continue;
++				}
+ 				packet.putUInt16(p.datatype);
+ 				switch (p.datatype) {
+ 						case MTP_TYPE_INT8:
+diff --git a/mtp/ffs/mtp_MtpDatabase.cpp b/mtp/ffs/mtp_MtpDatabase.cpp
+index 399a60e..0026f1b 100755
+--- a/mtp/ffs/mtp_MtpDatabase.cpp
++++ b/mtp/ffs/mtp_MtpDatabase.cpp
+@@ -305,6 +305,11 @@ MtpResponseCode IMtpDatabase::getObjectPropertyValue(MtpObjectHandle handle,
+ 	packet.putString(date);
+ 	goto out;
+   }
++  // HyOS990: the original release date is a string in MTP; no real value is stored.
++  if (property == MTP_PROPERTY_ORIGINAL_RELEASE_DATE) {
++	packet.putString("");
++	goto out;
++  }
+ 
+   switch (type) {
+ 	case MTP_TYPE_INT8:
+diff --git a/mtp/ffs/node.cpp b/mtp/ffs/node.cpp
+index 7c57dc6..6ea84f0 100644
+--- a/mtp/ffs/node.cpp
++++ b/mtp/ffs/node.cpp
+@@ -139,8 +139,6 @@ void Node::addProperties(const std::string& path, int storageID) {
+ 	addProperty(MTP_PROPERTY_DURATION, 0, "", MTP_TYPE_UINT32);
+ 	addProperty(MTP_PROPERTY_GENRE, 0, "", MTP_TYPE_STR);
+ 	addProperty(MTP_PROPERTY_COMPOSER, 0, "", MTP_TYPE_STR);
+-	addProperty(MTP_PROPERTY_ARTIST, 0, "", MTP_TYPE_STR);
+-	addProperty(MTP_PROPERTY_ALBUM_NAME, 0, "", MTP_TYPE_STR);
+-	addProperty(MTP_PROPERTY_DURATION, 0, "", MTP_TYPE_UINT32);
+-	addProperty(MTP_PROPERTY_DESCRIPTION, 0, "", MTP_TYPE_STR);
++	// HyOS990: artist, album name, duration and description were added a second time here,
++	// so each object reported them twice in the property list.
+ }
