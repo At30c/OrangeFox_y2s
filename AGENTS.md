@@ -295,7 +295,8 @@ device (boot, touch, brightness, MTP, adb, mounting the `_a` partitions, Format 
   charging stopped as well; unplugging broke the loop. The duplicate adb action was removed from
   `init.recovery.usb.rc` (the mtp/mass storage combinations keep theirs, the recovery init.rc has
   none). Repack `c8676c3b…037e` (base CI run 46321837046) written to the device: 1 bind per boot,
-  link stable. Not committed or built by the CI yet.
+  link stable. Committed in `a9058cb` (30/11) and built by CI run 46555684244 (the recovery of
+  the HyOS990 beta tar, SHA-256 `1d9ad125…e553`).
 - Metadata decryption fails on the HyOS990 0.2.2 data (same day): the TEEGRIS keymaster refuses the
   key, `km_check_key_os_version_patchlevels: key_os_patchlevel(204800) > _os_patchlevel(202611)`;
   the system upgraded the key blob with OS patch level 2048-00 at some boot after 29/11, while the
@@ -314,7 +315,7 @@ device (boot, touch, brightness, MTP, adb, mounting the `_a` partitions, Format 
   same value the system uses, presumably left by S-Boot on this unlocked device (not confirmed).
   `scripts/import_tee.sh` now imports that TA. Repack `08269924…5023` (with the USB fix) written to the
   device: metadata decrypted (`dm-8`), the user's PIN accepted ("User 0 Decrypted Successfully"),
-  `/sdcard` listed. Not committed or built by the CI yet.
+  `/sdcard` listed. Committed in `a9058cb` (30/11) and built by CI run 46555684244.
 - MTP listing/transfer hang (30/11/2026, tester report: copy stuck at 0% after Format Data). The
   system MTP works over the same ffs.mtp function (20 MB in about 1 s), so the kernel path is fine.
   In the recovery, a dwc3 trace showed every request completing (the 338-byte property list and
@@ -325,7 +326,7 @@ device (boot, touch, brightness, MTP, adb, mounting the `_a` partitions, Format 
   MTP defines them as DateTime strings and libmtp dereferences the value as a string; `node.cpp` also
   added artist, album name, duration and description twice. New patch
   `patches/bootable_recovery/0002-mtp-send-dates-as-strings-and-drop-duplicate-properties.patch`
-  (dry run clean against fox_12.1), on branch `mtp-fix`, CI run 46555684244. Not built or tested yet.
+  (dry run clean against fox_12.1), on branch `mtp-fix` (on `main` as `c6f800d`), CI run 46555684244.
   Built by CI run 46555684244 (`14e1ebd3…6837`, branch `mtp-fix`, also carrying the USB and ICCC
   fixes) and written to the device: gvfs lists `Internal Storage`, 300 MB copied to the phone in
   17 s and back in 15 s with matching SHA-256 on host, phone and copy. Merged into `main`.
