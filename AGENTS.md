@@ -330,3 +330,11 @@ device (boot, touch, brightness, MTP, adb, mounting the `_a` partitions, Format 
   Built by CI run 46555684244 (`14e1ebd3…6837`, branch `mtp-fix`, also carrying the USB and ICCC
   fixes) and written to the device: gvfs lists `Internal Storage`, 300 MB copied to the phone in
   17 s and back in 15 s with matching SHA-256 on host, phone and copy. Merged into `main`.
+
+## 19/12/2026 — First y2s (S20+ 5G) image requested; MTP patch reduced
+
+- The owner asked for the y2s variant (HyOS990 now builds one ROM for the S20+ LTE and 5G; each model keeps its own
+  recovery, because the image carries the DTBO of the model and Download mode cannot choose).
+- Run 50568500767 stopped at "Apply the HyOS990 recovery patches": upstream fox_12.1 has the MTP date fix since
+  11/12/2026 (331f5dae, POQDavid), the same change as the `MtpStorage.cpp` part of `0002`. That part was removed; the
+  patches apply to 8d3349a9 (checked locally). Not tested on an SM-G986B.
