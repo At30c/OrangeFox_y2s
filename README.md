@@ -78,3 +78,10 @@ already flashes it with flags 3).
 ## State
 
 Not built or tested yet. See `AGENTS.md` for the record and the pending items.
+
+## A/B slots and fastbootd (22/12/2026)
+
+The recovery reads the HyOS990 slot table in `misc` and mounts the partitions of the confirmed slot (`system_a` or
+`system_b`...). From the OrangeFox terminal or adb: `hyos_slot` (both slots, next boot, slot in use), `hyos_slot set-active
+_a|_b`, `hyos_slot unbootable _a|_b`. fastbootd (`adb reboot fastboot`) has the AOSP boot control HAL, so `fastboot getvar
+current-slot`, `fastboot set_active a|b` and flashing logical partitions use the same slots.

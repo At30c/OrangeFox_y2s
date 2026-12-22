@@ -338,3 +338,21 @@ device (boot, touch, brightness, MTP, adb, mounting the `_a` partitions, Format 
 - Run 50568500767 stopped at "Apply the HyOS990 recovery patches": upstream fox_12.1 has the MTP date fix since
   11/12/2026 (331f5dae, POQDavid), the same change as the `MtpStorage.cpp` part of `0002`. That part was removed; the
   patches apply to 8d3349a9 (checked locally). Not tested on an SM-G986B.
+
+## 22/12/2026 — fastbootd with the A/B slots; the recovery follows the slot table
+
+- Owner's request, after the same change passed on the M21s (OrangeFox_f41 `2a258e0`, `1f7eb18`). Before, fastbootd had no boot
+  control HAL: empty `current-slot` (06/12/2026) and metadata slot 0 only (HyOS990 docs/wifi-display.md, 14/12/2026).
+- `device.mk`: the AOSP default HIDL boot control HAL for the recovery (`android.hardware.boot@1.2-impl.recovery`,
+  libboot_control: the misc table of the HyOS990 kernel), loaded passthrough in fastbootd and declared in
+  `vendor/etc/vintf/manifest.xml` with `arch="64"` (without it the whole manifest fails to parse and the keymaster cannot
+  register: found on the M21s). The workflow refuses a passthrough HAL without `arch`. TWRP itself only calls a boot HAL with
+  `AB_OTA_UPDATER`, not set here.
+- `src/hyos_slot/hyos_slot.c` and `system/bin/hyos_slot` (same source and binary as OrangeFox_f41, `bccf9f40…`, built by the new
+  `scripts/build_helpers.sh` with the HyOS990 NDK; `hyos_fscrypt_keyring` rebuilt identical): status, `set-active`,
+  `unbootable` from the recovery terminal.
+- `hyos_slot_suffix.sh` (OrangeFox_f41 version): the slot comes from `hyos_slot recovery-slot` (the last booted slot when
+  confirmed, else the confirmed one) instead of the bare suffix field, `recovery.fstab` is rewritten to `_b` when that slot is
+  used (it had the `_a` names fixed), the suffix stays in fastboot mode, and an rc action on `sys.usb.config=fastboot` sets it
+  again and restarts fastbootd.
+- Not built or tested on the S20+ yet.

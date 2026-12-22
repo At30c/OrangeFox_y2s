@@ -58,6 +58,11 @@ jobs:
 
       - name: Add the device tree
         run: |
+          # A passthrough HAL without an arch attribute makes the whole VINTF manifest unreadable
+          # (keymaster, gatekeeper and health then cannot register; OrangeFox_f41, 22/12/2026).
+          if grep -rn '<transport>passthrough</transport>' "$GITHUB_WORKSPACE/device/samsung/y2s/recovery/root" --include='*.xml'; then
+            echo "Error: passthrough HAL without arch in a VINTF manifest" >&2; exit 1
+          fi
           mkdir -p "$HOME/fox_12.1/device/samsung"
           cp -r "$GITHUB_WORKSPACE/device/samsung/y2s" "$HOME/fox_12.1/device/samsung/y2s"
 

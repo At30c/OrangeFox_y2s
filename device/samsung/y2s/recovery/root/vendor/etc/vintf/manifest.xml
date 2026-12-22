@@ -24,6 +24,17 @@
             <instance>default</instance>
         </interface>
     </hal>
+    <!-- AOSP default boot control HAL, passthrough in fastbootd (device.mk). A passthrough HAL needs
+         the arch attribute, or the whole manifest fails to parse (OrangeFox_f41, 22/12/2026). -->
+    <hal format="hidl">
+        <name>android.hardware.boot</name>
+        <transport arch="64">passthrough</transport>
+        <version>1.2</version>
+        <interface>
+            <name>IBootControl</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
     <sepolicy>
         <version>30.0</version>
     </sepolicy>

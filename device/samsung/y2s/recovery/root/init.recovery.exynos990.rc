@@ -21,6 +21,13 @@ on fs
 on property:orangefox.postinit.status=1
     exec u:r:recovery:s0 root root -- /system/bin/sh /system/bin/hyos_slot_suffix.sh clear
 
+# fastbootd (started by init.rc on this same property) loads the boot control HAL, which reads
+# ro.boot.slot_suffix once. Fastboot entered from the running recovery comes after the "clear" above:
+# set the suffix again and restart fastbootd, so it knows the slot whatever the order.
+on property:sys.usb.config=fastboot
+    exec u:r:recovery:s0 root root -- /system/bin/sh /system/bin/hyos_slot_suffix.sh
+    restart fastbootd
+
 # TEEGRIS and the Samsung keymaster 4.0 for metadata/FBE decryption (blobs from the LineageOS
 # y2s vendor, scripts/import_tee.sh), as in the vendor teegris_v4.rc and keymaster rc. The steps
 # after tzdaemon are property triggers instead of wait_for_prop, so a TEE failure cannot stall
