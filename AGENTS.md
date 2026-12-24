@@ -356,3 +356,16 @@ device (boot, touch, brightness, MTP, adb, mounting the `_a` partitions, Format 
   used (it had the `_a` names fixed), the suffix stays in fastboot mode, and an rc action on `sys.usb.config=fastboot` sets it
   again and restarts fastbootd.
 - Not built or tested on the S20+ yet.
+
+## 24/12/2026 — Kernel of HyOS990 0.4.3 in both variants; rebuild requested
+
+- Owner's request: rebuild the S20+ recovery with the new fixes. The fastbootd A/B change of 22/12 was built by run 51046895328
+  (both checks passed) but never flashed; the image in the owner's download folder is still the 20/12 build.
+- The prebuilt kernels were the HyOS990 LineageOS kernel of 25-26/11 (`97369af`, series `10f948f5…`). Now both carry the
+  kernel of HyOS990 0.3.3-0.4.3 (`1a781d0`, series `bd68bd76…`, build #36 of 22/12, Image `7d965196…`), the one the ROM boots.
+  dtb.img and both DTBOs are unchanged (same hashes as before).
+- `scripts/import_kernel.sh`: HyOS990 builds one Image for both S20+ models and its y2slte output carries the y2s DTBO
+  (`dtbo-y2s.img`); `out-lineage/y2s` is no longer built (it still held the 26/11 kernel). The y2s variant now takes Image and
+  dtb.img from the y2slte output and its `dtbo-y2s.img` as dtbo.img (origin.txt says so). The prebuilt SHA256SUMS is written
+  for the three copied files, so the y2slte one no longer lists `dtbo-y2s.img`.
+- Not built or tested on a device at the time of writing.
