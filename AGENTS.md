@@ -368,4 +368,11 @@ device (boot, touch, brightness, MTP, adb, mounting the `_a` partitions, Format 
   (`dtbo-y2s.img`); `out-lineage/y2s` is no longer built (it still held the 26/11 kernel). The y2s variant now takes Image and
   dtb.img from the y2slte output and its `dtbo-y2s.img` as dtbo.img (origin.txt says so). The prebuilt SHA256SUMS is written
   for the three copied files, so the y2slte one no longer lists `dtbo-y2s.img`.
-- Not built or tested on a device at the time of writing.
+- Run 51673341619 (both variants, 35 min): `OrangeFox_y2slte_recovery.img` `374ff3fd…`, `OrangeFox_y2s_recovery.img` `d51217c6…`;
+  the kernel extracted from both boot images is `7d965196…`. The Odin tars (`787a9117…` y2slte, `f4cfc37c…` y2s) are the
+  previous ones with only `recovery.img` replaced (built in HyOS990 `out/orangefox/run-51673341619/odin`).
+- **Tested on the owner's S20+ LTE** (SM-G985F, HyOS990 0.4.3), written with root `dd` and read back: kernel #36 in the
+  recovery, `hyos_slot status` reads the slot table, `ro.boot.slot_suffix` cleared ~24 s after start-up, adb stable (one
+  adb to mtp,adb switch at start-up), fastbootd answers `current-slot a`, `slot-count 2`, `slot-successful:a yes`,
+  `slot-unbootable:b yes` (this closes the 22/12 change), PIN decryption ("Data successfully decrypted", CE readable),
+  and the system booted and unlocked afterwards. The y2s variant is untested on a phone.
